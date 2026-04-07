@@ -69,18 +69,27 @@ export default function Opportunites() {
   async function handleSubmit(e) {
     e.preventDefault()
     try {
-      const { data: { user } } = await supabase.auth.getUser()
       const montant = Number(formData.tjm) * Number(formData.nb_jours) || Number(formData.montant)
-      const payload = { ...formData, montant, created_by: user?.id }
+      const payload = {
+        name: formData.name,
+        contact_id: formData.contact_id || null,
+        type: formData.type || 'AT',
+        status: formData.status || 'prospection',
+        probabilite: Number(formData.probabilite) || 10,
+        tjm: Number(formData.tjm) || 0,
+        nb_jours: Number(formData.nb_jours) || 0,
+        montant: montant,
+        closing_date: formData.closing_date || null,
+        notes: formData.notes || null,
+        freelance_name: formData.freelance_name || null,
+        created_by: user?.id
+      }
       if (editingOpp) {
         const { created_by, ...upd } = payload
         await supabase.from('opportunites').update(upd).eq('id', editingOpp.id)
       } else {
         await supabase.from('opportunites').insert([payload])
       }
-      setShowModal(false); setEditingOpp(null); resetForm(); loadData()
-    } catch (err) { alert(`Erreur: ${err.message}`) }
-  }
 
   async function addInteraction(e) {
     e.preventDefault()
