@@ -7,6 +7,10 @@
     {
       "path": "/api/digest-signaux",
       "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/cron/veille-realtime",
+      "schedule": "*/15 * * * *"
     }
   ],
   "rewrites": [

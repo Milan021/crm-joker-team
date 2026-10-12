@@ -4,6 +4,7 @@
 // Flux : RSS → Claude IA → Supabase → Gmail
 
 import { createClient } from '@supabase/supabase-js';
+import { fetchAllFeeds } from './_lib/veille.js';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY; // clé service pour contourner RLS
@@ -15,86 +16,6 @@ const GMAIL_REFRESH_TOKEN = process.env.GMAIL_REFRESH_TOKEN;
 const DEST_EMAIL = 'milan.calic@joker-team.fr';
 const FROM_EMAIL = 'majimico@gmail.com';
 
-// ── 20 flux RSS de la Veille ──────────────────────────────────────────────────
-const RSS_SOURCES = [
-  'https://www.lemondeinformatique.fr/flux-rss/thematique/infrastructures-reseaux/rss.xml',
-  'https://www.silicon.fr/feed',
-  'https://www.journaldunet.com/rss/',
-  'https://www.zdnet.fr/feeds/rss/',
-  'https://www.01net.com/rss/',
-  'https://news.google.com/rss/search?q=transformation+digitale+DSI+France&hl=fr&gl=FR&ceid=FR:fr',
-  'https://news.google.com/rss/search?q=mainframe+COBOL+IBM+France&hl=fr&gl=FR&ceid=FR:fr',
-  'https://news.google.com/rss/search?q=recrutement+informatique+ESN+France&hl=fr&gl=FR&ceid=FR:fr',
-  'https://news.google.com/rss/search?q=migration+cloud+banque+assurance+France&hl=fr&gl=FR&ceid=FR:fr',
-  'https://news.google.com/rss/search?q=projet+SI+DSI+PME+ETI+France&hl=fr&gl=FR&ceid=FR:fr',
-  'https://news.google.com/rss/search?q=freelance+informatique+2025&hl=fr&gl=FR&ceid=FR:fr',
-  'https://news.google.com/rss/search?q=intelligence+artificielle+entreprise+France&hl=fr&gl=FR&ceid=FR:fr',
-  'https://news.google.com/rss/search?q=cybersécurité+entreprise+France&hl=fr&gl=FR&ceid=FR:fr',
-  'https://news.google.com/rss/search?q=ERP+SAP+migration+France&hl=fr&gl=FR&ceid=FR:fr',
-  'https://www.infoq.com/fr/feed/',
-  'https://www.developpez.com/index/rss',
-  'https://news.google.com/rss/search?q=Société+Générale+BNP+Crédit+Agricole+DSI&hl=fr&gl=FR&ceid=FR:fr',
-  'https://news.google.com/rss/search?q=infrastructure+IT+outsourcing+France&hl=fr&gl=FR&ceid=FR:fr',
-  'https://news.google.com/rss/search?q=legacy+modernisation+systèmes+information&hl=fr&gl=FR&ceid=FR:fr',
-  'https://news.google.com/rss/search?q=prestataire+informatique+appel+offre&hl=fr&gl=FR&ceid=FR:fr',
-];
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-async function fetchRSS(url) {
-  try {
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'JokerTeamCRM/1.0' },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) return [];
-    const text = await res.text();
-
-    // Extraction XML basique — items des dernières 24h
-    const items = [];
-    const itemRegex = /<item[\s\S]*?<\/item>/gi;
-    const matches = text.match(itemRegex) || [];
-
-    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
-
-    for (const item of matches.slice(0, 5)) {
-      const title = (item.match(/<title><!\[CDATA\[(.*?)\]\]><\/title>/i) ||
-                     item.match(/<title>(.*?)<\/title>/i) || [])[1] || '';
-      const desc  = (item.match(/<description><!\[CDATA\[(.*?)\]\]><\/description>/i) ||
-                     item.match(/<description>(.*?)<\/description>/i) || [])[1] || '';
-      const link  = (item.match(/<link>(.*?)<\/link>/i) || [])[1] || '';
-      const pubDate = (item.match(/<pubDate>(.*?)<\/pubDate>/i) || [])[1] || '';
-
-      const parsed = pubDate ? new Date(pubDate) : new Date();
-      if (parsed < yesterday) continue; // on ne garde que les 24 dernières heures
-
-      const cleanDesc = desc.replace(/<[^>]+>/g, '').trim().slice(0, 300);
-      if (title.length > 5) {
-        items.push({ title: title.trim(), desc: cleanDesc, link: link.trim(), pubDate: parsed.toISOString() });
-      }
-    }
-    return items;
-  } catch {
-    return [];
-  }
-}
-
-async function fetchAllRSS() {
-  const results = await Promise.allSettled(RSS_SOURCES.map(fetchRSS));
-  const all = [];
-  for (const r of results) {
-    if (r.status === 'fulfilled') all.push(...r.value);
-  }
-  // Dédoublonnage sur le titre
-  const seen = new Set();
-  return all.filter(item => {
-    const key = item.title.slice(0, 60).toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
 async function scoreWithClaude(articles, contacts) {
   // Prépare le contexte contacts pour le croisement
   const contactsCtx = contacts.map(c =>
@@ -102,7 +23,7 @@ async function scoreWithClaude(articles, contacts) {
   ).join('\n');
 
   const articlesCtx = articles.map((a, i) =>
-    `[${i + 1}] "${a.title}" — ${a.desc}`
+    `[${i + 1}] "${a.title}" — ${a.description} (source : ${a.source})`
   ).join('\n');
 
   const prompt = `Tu es un assistant commercial pour Joker Team, une ESN française spécialisée dans le placement de freelances IT (Mainframe/COBOL/DB2, Cloud, IA, Cybersécurité).
@@ -148,7 +69,7 @@ Retourne entre 3 et 8 signaux maximum, triés par score décroissant. Si aucun s
           'anthropic-version': '2023-06-01',
         },
         body: JSON.stringify({
-          model: 'claude-opus-4-5',
+          model: 'claude-sonnet-5',
           max_tokens: 2000,
           messages: [{ role: 'user', content: prompt }],
         }),
@@ -326,7 +247,7 @@ export default async function handler(req, res) {
     console.log('[digest-signaux] Démarrage —', new Date().toISOString());
 
     // 1. Lecture de tous les flux RSS
-    const articles = await fetchAllRSS();
+    const articles = await fetchAllFeeds({ sinceHours: 24, maxPerFeed: 10 });
     console.log(`[digest-signaux] ${articles.length} articles collectés`);
 
     if (articles.length === 0) {
