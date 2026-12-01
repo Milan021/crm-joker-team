@@ -1,14 +1,17 @@
 // API Vercel : /api/chat.js
 // Chatbot IA Joker Team — interroge la base Supabase + Claude
 
-import { createClient } from '@supabase/supabase-js'
+import { requireUser, getUserSupabase } from './_lib/auth.js'
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization')
   if (req.method === 'OPTIONS') return res.status(200).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })
+
+  const auth = await requireUser(req, res)
+  if (!auth) return
 
   try {
     const { message, history } = req.body
@@ -17,14 +20,12 @@ export default async function handler(req, res) {
     const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY
     if (!ANTHROPIC_KEY) return res.status(500).json({ error: 'Clé API Anthropic manquante' })
 
-    // Connect to Supabase
-    const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL
-    const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
+    // Connect to Supabase avec le JWT de l'utilisateur (RLS appliquée côté DB)
     
     let dbContext = ''
     
-    if (supabaseUrl && supabaseKey) {
-      const supabase = createClient(supabaseUrl, supabaseKey)
+    {
+      const supabase = getUserSupabase(auth.token)
       
       try {
         // Fetch relevant data based on the question

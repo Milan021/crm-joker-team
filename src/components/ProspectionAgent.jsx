@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../supabase'
+import { apiFetch } from '../utils/api'
 
 const REGIONS = [
   { id: '', label: 'Toutes les regions' },
@@ -58,7 +59,7 @@ export default function ProspectionAgent() {
     setLoading(true)
     setResults([])
     try {
-      const resp = await fetch('/api/prospect', {
+      const resp = await apiFetch('/api/prospect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'search', query: searchQuery, region, naf: secteur })
@@ -76,7 +77,7 @@ export default function ProspectionAgent() {
     setSignals(null)
     setDetailTab('signals')
     try {
-      const resp = await fetch('/api/prospect', {
+      const resp = await apiFetch('/api/prospect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'signals', prospect })
@@ -99,7 +100,7 @@ export default function ProspectionAgent() {
     setInterlocuteurs([])
     setScoringLoading(true)
     try {
-      const resp = await fetch('/api/prospect', {
+      const resp = await apiFetch('/api/prospect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'score', prospect })
@@ -118,7 +119,7 @@ export default function ProspectionAgent() {
     setMessageLoading(true)
     setMessage(null)
     try {
-      const resp = await fetch('/api/prospect', {
+      const resp = await apiFetch('/api/prospect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'generate', prospect: selectedProspect, channel, tone })

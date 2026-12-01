@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabase'
+import { apiFetch } from '../utils/api'
 
 export default function CopilotCommercial() {
   const [contacts, setContacts] = useState([])
@@ -155,7 +156,7 @@ export default function CopilotCommercial() {
         custom_context: customContext
       }
 
-      const resp = await fetch('/api/audit-company', {
+      const resp = await apiFetch('/api/audit-company', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -171,7 +172,7 @@ export default function CopilotCommercial() {
         setGeneratedMail(data.generated_mail)
       } else {
         // Fallback: generate via separate API call logic
-        const mailResp = await fetch('/api/generate-mail', {
+        const mailResp = await apiFetch('/api/generate-mail', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(context)

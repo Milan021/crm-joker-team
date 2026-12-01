@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabase'
+import { apiFetch } from '../utils/api'
 
 const STATUS_CONFIG = {
   disponible: { label: 'Disponible', color: '#34d399', bg: 'rgba(52,211,153,0.15)' },
@@ -102,7 +103,7 @@ export default function Candidats() {
       try {
         const reader = new FileReader()
         const base64 = await new Promise((res, rej) => { reader.onload = () => res(reader.result.split(',')[1]); reader.onerror = rej; reader.readAsDataURL(file) })
-        const resp = await fetch('/api/parse-cv', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileData: base64, fileType: file.type }) })
+        const resp = await apiFetch('/api/parse-cv', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileData: base64, fileType: file.type }) })
         if (resp.ok) {
           const result = await resp.json()
           if (result.data?.nom) {

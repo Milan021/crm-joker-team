@@ -1,11 +1,16 @@
 // API Vercel : /api/fetch-veille.js
 // Recupere les actualites IT depuis 20 sources RSS francaises
 
+import { requireUser } from './_lib/auth.js'
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization')
   if (req.method === 'OPTIONS') return res.status(200).end()
+
+  const auth = await requireUser(req, res)
+  if (!auth) return
 
   try {
     const keywords = (req.query.keywords || 'mainframe,COBOL,DSI,cloud,ESN,IA').split(',').map(k => k.trim().toLowerCase())

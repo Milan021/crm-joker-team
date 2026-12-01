@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabase'
+import { apiFetch } from '../utils/api'
 
 const TONES = [
   { id: 'expert', icon: '🎓', label: 'Expert', desc: 'Autoritaire, données chiffrées' },
@@ -51,7 +52,7 @@ export default function ContentGenerator() {
         body.free_topic = freeTopic
       }
 
-      const resp = await fetch('/api/generate-post', {
+      const resp = await apiFetch('/api/generate-post', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)

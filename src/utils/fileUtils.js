@@ -1,4 +1,5 @@
 import { supabase } from '../supabase'
+import { apiFetch } from './api'
 
 // Upload un fichier dans Supabase Storage
 export async function uploadFile(file, bucket, folder = '') {
@@ -38,7 +39,7 @@ export async function parseCV(file) {
     })
 
     // Appeler la fonction serverless Vercel (pas directement l'API Claude)
-    const response = await fetch('/api/parse-cv', {
+    const response = await apiFetch('/api/parse-cv', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'

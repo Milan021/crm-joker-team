@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { apiFetch } from '../utils/api'
 
 const SUGGESTIONS = [
   "Qui est disponible en COBOL ?",
@@ -41,7 +42,7 @@ export default function ChatBot() {
     setLoading(true)
 
     try {
-      const resp = await fetch('/api/chat', {
+      const resp = await apiFetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabase'
+import { apiFetch } from '../utils/api'
 
 const SOURCES_META = {
   'Le Monde Informatique': { icon: '🌍', color: '#2563eb' },
@@ -89,7 +90,7 @@ export default function Veille() {
     setLoading(true)
     try {
       const kw = keywords.length > 0 ? keywords.join(',') : 'mainframe,COBOL,DSI,cloud,ESN,IA'
-      const resp = await fetch(`/api/fetch-veille?keywords=${encodeURIComponent(kw)}`)
+      const resp = await apiFetch(`/api/fetch-veille?keywords=${encodeURIComponent(kw)}`)
       if (!resp.ok) throw new Error('API error: ' + resp.status)
       const result = await resp.json()
       if (result.success && result.items) {

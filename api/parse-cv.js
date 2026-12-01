@@ -1,12 +1,14 @@
 // API Vercel pour parser les CV avec Claude IA
 // Chemin: /api/parse-cv.js
 
+import { requireUser } from './_lib/auth.js'
+
 export default async function handler(req, res) {
   // CORS headers
   res.setHeader('Access-Control-Allow-Credentials', 'true')
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization')
   
   // Gérer les requêtes OPTIONS (preflight CORS)
   if (req.method === 'OPTIONS') {
@@ -18,6 +20,9 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
   }
+
+  const auth = await requireUser(req, res)
+  if (!auth) return
   
   try {
     const { fileData, fileType } = req.body

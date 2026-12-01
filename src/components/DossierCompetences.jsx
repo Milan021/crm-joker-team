@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { apiFetch } from '../utils/api'
 
 export default function DossierCompetences({ candidat, mission, onClose }) {
   const [dossier, setDossier] = useState(null)
@@ -9,7 +10,7 @@ export default function DossierCompetences({ candidat, mission, onClose }) {
     setLoading(true)
     setError('')
     try {
-      const resp = await fetch('/api/generate-dossier', {
+      const resp = await apiFetch('/api/generate-dossier', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ candidat, mission })

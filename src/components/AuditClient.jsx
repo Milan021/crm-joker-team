@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabase'
+import { apiFetch } from '../utils/api'
 
 const RECO = {
   approcher: { label: 'Approcher', color: '#34d399', bg: 'rgba(52,211,153,0.15)', icon: '🟢' },
@@ -34,7 +35,7 @@ export default function AuditClient() {
     try {
       const isSiren = /^\d{9,14}$/.test(query.trim().replace(/\s/g, ''))
       const body = isSiren ? { siren: query.trim().replace(/\s/g, '') } : { query: query.trim() }
-      const resp = await fetch('/api/audit-company', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const resp = await apiFetch('/api/audit-company', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       if (!resp.ok) { const err = await resp.json().catch(() => ({})); throw new Error(err.error || 'Erreur ' + resp.status) }
       const data = await resp.json()
       if (data.success) {
