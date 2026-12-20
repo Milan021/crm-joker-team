@@ -7,8 +7,8 @@ import { runVeilleDigest } from '../_lib/digest-veille.js'
 import { runPointDigest } from '../_lib/digest-point.js'
 
 export default async function handler(req, res) {
-  const slug = req.query.slug
-  const mode = Array.isArray(slug) ? slug[0] : slug
+  // Les rewrites vercel.json ne remplissent pas req.query.slug → on parse l'URL
+  const mode = req.url.split('?')[0].split('/').filter(Boolean).pop()
   if (mode === 'point') return runPointDigest(req, res)
   return runVeilleDigest(req, res)
 }

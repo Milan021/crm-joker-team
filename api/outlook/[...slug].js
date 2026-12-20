@@ -8,8 +8,8 @@ import { requireUser, getUserSupabase } from '../_lib/auth.js'
 import { getOutlookAuthUrl, exchangeCodeForTokens, getOutlookStatus } from '../_lib/outlook.js'
 
 export default async function handler(req, res) {
-  const slug = req.query.slug
-  const mode = Array.isArray(slug) ? slug[0] : slug
+  // Les rewrites vercel.json ne remplissent pas req.query.slug → on parse l'URL
+  const mode = req.url.split('?')[0].split('/').filter(Boolean).pop()
 
   if (mode === 'auth') {
     if (req.method !== 'GET') return res.status(405).json({ error: 'GET only' })
