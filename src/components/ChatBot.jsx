@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { apiFetch } from '../utils/api'
+import { supabase } from '../supabase'
 
 const SUGGESTIONS = [
   "Qui est disponible en COBOL ?",
@@ -20,8 +21,24 @@ export default function ChatBot() {
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [showPulse, setShowPulse] = useState(true)
+  const [outlookStatus, setOutlookStatus] = useState(null)
   const messagesEndRef = useRef(null)
   const inputRef = useRef(null)
+
+  useEffect(() => {
+    if (!isOpen) return
+    apiFetch('/api/outlook/status')
+      .then(r => r.json())
+      .then(setOutlookStatus)
+      .catch(() => {})
+  }, [isOpen])
+
+  async function connectOutlook() {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (session?.access_token) {
+      window.open(`/api/outlook/auth?token=${encodeURIComponent(session.access_token)}`, '_blank')
+    }
+  }
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -32,8 +49,8 @@ export default function ChatBot() {
     if (isOpen) setShowPulse(false)
   }, [isOpen])
 
-  async function sendMessage(text) {
-    const msg = text || input.trim()
+  async function sendMessage(text, mode) {
+    const msg = mode === 'faire_le_point' ? '🎯 Faire le point' : (text || input.trim())
     if (!msg || loading) return
 
     const userMsg = { role: 'user', content: msg }
@@ -47,6 +64,7 @@ export default function ChatBot() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: msg,
+          mode,
           history: messages.filter(m => m.role !== 'system').slice(-6)
         })
       })
@@ -54,9 +72,10 @@ export default function ChatBot() {
       if (!resp.ok) throw new Error(`Erreur API: ${resp.status}`)
 
       const data = await resp.json()
-      
+
       if (data.success && data.reply) {
-        setMessages(prev => [...prev, { role: 'assistant', content: data.reply }])
+        const actions = (data.pending_actions || []).map(a => ({ ...a, status: 'en_attente' }))
+        setMessages(prev => [...prev, { role: 'assistant', content: data.reply, actions }])
       } else {
         throw new Error(data.error || 'Erreur inconnue')
       }
@@ -74,6 +93,41 @@ export default function ChatBot() {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       sendMessage()
+    }
+  }
+
+  function setActionStatus(msgIdx, actionIdx, status) {
+    setMessages(prev => prev.map((m, i) =>
+      i === msgIdx
+        ? { ...m, actions: m.actions.map((a, j) => j === actionIdx ? { ...a, status } : a) }
+        : m
+    ))
+  }
+
+  async function confirmAction(msgIdx, actionIdx, action, decision) {
+    if (action.status !== 'en_attente') return
+
+    if (decision === 'refuse') {
+      setActionStatus(msgIdx, actionIdx, 'refuse')
+      setMessages(prev => [...prev, { role: 'assistant', content: '❌ Proposition refusée, rien n\'a été modifié.' }])
+      return
+    }
+
+    setActionStatus(msgIdx, actionIdx, 'validation')
+    try {
+      const resp = await apiFetch('/api/chat-action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: { kind: action.kind, payload: action.payload } })
+      })
+      const data = await resp.json()
+      if (!resp.ok) throw new Error(data.error || `Erreur API: ${resp.status}`)
+
+      setActionStatus(msgIdx, actionIdx, 'valide')
+      setMessages(prev => [...prev, { role: 'assistant', content: `✅ ${data.message}` }])
+    } catch (err) {
+      setActionStatus(msgIdx, actionIdx, 'erreur')
+      setMessages(prev => [...prev, { role: 'assistant', content: `❌ Écriture échouée : ${err.message}` }])
     }
   }
 
@@ -141,6 +195,13 @@ export default function ChatBot() {
               </div>
             </div>
             <div style={{ display: 'flex', gap: '0.4rem' }}>
+              <button onClick={connectOutlook} style={{
+                background: outlookStatus?.connected ? 'rgba(52,211,153,0.1)' : 'rgba(255,255,255,0.05)',
+                border: `1px solid ${outlookStatus?.connected ? 'rgba(52,211,153,0.3)' : 'rgba(255,255,255,0.08)'}`,
+                color: outlookStatus?.connected ? '#34d399' : '#64808b', width: '30px', height: '30px', borderRadius: '8px',
+                cursor: 'pointer', fontSize: '0.75rem', display: 'flex',
+                alignItems: 'center', justifyContent: 'center'
+              }} title={outlookStatus?.connected ? `Outlook connecté (${outlookStatus.email})` : 'Connecter Outlook'}>📧</button>
               <button onClick={clearHistory} style={{
                 background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)',
                 color: '#64808b', width: '30px', height: '30px', borderRadius: '8px',
@@ -163,8 +224,8 @@ export default function ChatBot() {
           }}>
             {messages.map((msg, i) => (
               <div key={i} style={{
-                display: 'flex',
-                justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start'
+                display: 'flex', flexDirection: 'column', gap: '0.4rem',
+                alignItems: msg.role === 'user' ? 'flex-end' : 'flex-start'
               }}>
                 <div style={{
                   maxWidth: '85%',
@@ -183,6 +244,45 @@ export default function ChatBot() {
                 }}>
                   {msg.content}
                 </div>
+
+                {/* Cartes d'action (propositions d'écriture à valider) */}
+                {msg.actions?.map((action, j) => (
+                  <div key={action.id} style={{
+                    maxWidth: '85%',
+                    padding: '0.65rem 0.9rem',
+                    borderRadius: '12px',
+                    background: 'rgba(212,175,55,0.08)',
+                    border: '1px solid rgba(212,175,55,0.3)',
+                    fontSize: '0.8rem', color: '#e2e8f0'
+                  }}>
+                    <div style={{ marginBottom: '0.5rem', lineHeight: 1.45 }}>
+                      ✏️ {action.description}
+                    </div>
+                    {action.status === 'en_attente' && (
+                      <div style={{ display: 'flex', gap: '0.4rem' }}>
+                        <button
+                          onClick={() => confirmAction(i, j, action, 'valide')}
+                          style={{
+                            background: 'linear-gradient(135deg, #D4AF37, #c9a02e)',
+                            border: 'none', borderRadius: '8px', padding: '0.3rem 0.8rem',
+                            color: '#122a33', fontWeight: 700, fontSize: '0.75rem', cursor: 'pointer'
+                          }}>✔ Valider</button>
+                        <button
+                          onClick={() => confirmAction(i, j, action, 'refuse')}
+                          style={{
+                            background: 'rgba(239,68,68,0.12)',
+                            border: '1px solid rgba(239,68,68,0.3)', borderRadius: '8px',
+                            padding: '0.3rem 0.8rem', color: '#f87171',
+                            fontWeight: 600, fontSize: '0.75rem', cursor: 'pointer'
+                          }}>✖ Refuser</button>
+                      </div>
+                    )}
+                    {action.status === 'validation' && <div style={{ color: '#D4AF37', fontSize: '0.72rem' }}>⏳ Écriture en cours…</div>}
+                    {action.status === 'valide' && <div style={{ color: '#34d399', fontSize: '0.72rem' }}>✅ Validée et exécutée</div>}
+                    {action.status === 'refuse' && <div style={{ color: '#f87171', fontSize: '0.72rem' }}>❌ Refusée</div>}
+                    {action.status === 'erreur' && <div style={{ color: '#f87171', fontSize: '0.72rem' }}>⚠️ Écriture échouée</div>}
+                  </div>
+                ))}
               </div>
             ))}
 
@@ -230,6 +330,20 @@ export default function ChatBot() {
             borderTop: '1px solid rgba(255,255,255,0.06)',
             background: 'rgba(0,0,0,0.15)'
           }}>
+            <button
+              onClick={() => sendMessage(null, 'faire_le_point')}
+              disabled={loading}
+              style={{
+                width: '100%', marginBottom: '0.6rem',
+                background: 'rgba(212,175,55,0.1)',
+                border: '1px solid rgba(212,175,55,0.35)',
+                borderRadius: '10px', padding: '0.5rem',
+                color: '#D4AF37', fontSize: '0.82rem', fontWeight: 700,
+                cursor: loading ? 'default' : 'pointer',
+                opacity: loading ? 0.5 : 1
+              }}>
+              🎯 Faire le point — questions sur mes dossiers dormants
+            </button>
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end' }}>
               <textarea
                 ref={inputRef}
@@ -267,7 +381,7 @@ export default function ChatBot() {
               </button>
             </div>
             <div style={{ fontSize: '0.6rem', color: '#2a4a55', marginTop: '0.4rem', textAlign: 'center' }}>
-              Propulsé par Claude IA · Données CRM en temps réel
+              Propulsé par Kimi IA · Données CRM en temps réel
             </div>
           </div>
         </div>

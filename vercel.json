@@ -7,6 +7,10 @@
     {
       "path": "/api/digest-signaux",
       "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/point-quotidien",
+      "schedule": "30 6 * * *"
     }
   ],
   "rewrites": [
