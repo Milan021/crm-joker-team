@@ -73,11 +73,10 @@ if (!autoValidate) {
   process.exit(0)
 }
 
-// 4. Validation : appel du vrai handler /api/chat-action (comme le clic « Valider »)
-const { default: actionHandler } = await import('../api/chat-action.js')
+// 4. Validation : confirm_action via /api/chat (comme le clic « Valider »)
 const action = pending_actions[0]
 console.log(`\n→ Validation de : ${action.description}`)
-const act = makeReqRes({ action: { kind: action.kind, payload: action.payload } })
-await actionHandler(action.req ?? act.req, act.res)
+const act = makeReqRes({ confirm_action: { kind: action.kind, payload: action.payload } })
+await chatHandler(act.req, act.res)
 console.log(act.captured.payload)
 process.exit(0)

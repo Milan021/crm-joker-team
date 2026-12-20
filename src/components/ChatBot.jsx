@@ -115,10 +115,10 @@ export default function ChatBot() {
 
     setActionStatus(msgIdx, actionIdx, 'validation')
     try {
-      const resp = await apiFetch('/api/chat-action', {
+      const resp = await apiFetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: { kind: action.kind, payload: action.payload } })
+        body: JSON.stringify({ confirm_action: { kind: action.kind, payload: action.payload } })
       })
       const data = await resp.json()
       if (!resp.ok) throw new Error(data.error || `Erreur API: ${resp.status}`)

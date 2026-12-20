@@ -1,4 +1,4 @@
-// API Vercel : /api/point-quotidien.js
+// api/_lib/digest-point.js (logique extraite de api/point-quotidien.js)
 // Cron quotidien : email « Faire le point » à Milan — dossiers dormants,
 // questions ciblées rédigées par Kimi, pipeline en un coup d'œil.
 // Envoi via l'Outlook connecté (Microsoft Graph). Jamais de relance client :
@@ -6,15 +6,15 @@
 // Déclenchement : Vercel Cron (voir vercel.json) ou appel manuel avec CRON_SECRET.
 
 import { createClient } from '@supabase/supabase-js'
-import { chatCompletion } from './_lib/kimi.js'
-import { sendMail } from './_lib/outlook.js'
+import { chatCompletion } from './kimi.js'
+import { sendMail } from './outlook.js'
 
 function daysSince(dateStr) {
   if (!dateStr) return null
   return Math.floor((Date.now() - new Date(dateStr).getTime()) / 86400000)
 }
 
-export default async function handler(req, res) {
+export async function runPointDigest(req, res) {
   const authHeader = req.headers['authorization']
   const cronSecret = process.env.CRON_SECRET
   if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {

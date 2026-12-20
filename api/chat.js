@@ -53,7 +53,20 @@ export default async function handler(req, res) {
   if (!auth) return
 
   try {
-    const { message, history, mode } = req.body
+    const { message, history, mode, confirm_action } = req.body
+
+    // Exécution d'une action validée par l'utilisateur (clic « Valider »)
+    // — ex api/chat-action.js, fusionnée ici (limite Hobby : 12 fonctions)
+    if (confirm_action) {
+      const supabase = getUserSupabase(auth.token)
+      try {
+        const result = await executeAction(supabase, auth.user.id, confirm_action)
+        return res.status(200).json(result)
+      } catch (err) {
+        return res.status(400).json({ error: err.message })
+      }
+    }
+
     if (!message) return res.status(400).json({ error: 'Message requis' })
 
     const requireConfirmation = process.env.CHAT_REQUIRE_CONFIRMATION !== 'false'

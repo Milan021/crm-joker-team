@@ -4,7 +4,7 @@
 // Flux : RSS → Claude IA → Supabase → Gmail
 
 import { createClient } from '@supabase/supabase-js';
-import { fetchAllFeeds } from './_lib/veille.js';
+import { fetchAllFeeds } from './veille.js';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY; // clé service pour contourner RLS
@@ -235,7 +235,7 @@ async function sendGmail(html, subject) {
 
 // ── Handler principal ─────────────────────────────────────────────────────────
 
-export default async function handler(req, res) {
+export async function runVeilleDigest(req, res) {
   // Sécurité : seul Vercel Cron ou une requête avec le bon header peut déclencher
   const authHeader = req.headers['authorization'];
   const cronSecret = process.env.CRON_SECRET;
